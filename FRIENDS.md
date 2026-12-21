@@ -1,23 +1,27 @@
-# MediaRip friends release
+# MediaRip private release • Owner panel
 
-This is a private release candidate. There is no external deployment until a Render service exists and has passed external checks. The project uses Python 3.11+ and the standard library at runtime. Only **python friends.py** is for Render. Never expose server.py (development, no authentication) or beta.py (loopback samples only).
+Use Python 3.12, system CA certificates, Render Free and a dedicated Neon Free database. Keep GitHub private, automatic deployment off and both accounts free of payment methods. Use only friends.py behind Render HTTPS. server.py has no authentication and beta.py serves loopback samples only.
 
-## One-time owner setup
+## First release from Friends V1.1
 
-1. Sign in at https://github.com/new. Name the repository mediarip-friends, choose **Private** and leave the initial README and templates unchecked. After creation, use **uploading an existing file**. Unzip the release on your computer and drag the contents, including the tests folder, into the upload area. Check that render.yaml and friends.py appear at the top level. Commit the upload. Keep the source private. Never add passwords, verifier lists, keys or .env files.
-2. Open invitation.html locally in a private place using a modern browser. Select **Generate invitation**. Save both values under the person's name in your password manager. The password is what the tester enters. The verifier goes into Render. Reopen the file for another pair. The helper does not transmit or save the values. If local HTML is blocked, the alternative is python3 invite.py /path/outside/project/tester.invite on a trusted computer. It creates a private password file and prints only the verifier. Use only generated passwords.
-3. Pick a public X post you own or have permission to retrieve and deliver through this workflow. Check that the applicable platform rules allow the use and that creator downloads are enabled where applicable. The numeric ID follows /status/ and ends before a slash or question mark. Do not use private, deleted, withheld, disabled or uncertain content. The server enforces explicit provider denials but missing flags cannot prove permission. Remove IDs immediately if permission changes.
-4. Open https://dashboard.render.com/ and use a **Hobby** workspace with **no payment method**. Check Billing, included usage and existing services. No trial, card, paid add-on, database, disk, extra instance or paid scaling. If asked to pay or provide billing details, stop. Link only this private repository to Render.
-5. Select **New → Blueprint**, connect the repository and use render.yaml. Check for exactly one free web service, no upgrades and $0. Supply MR_INVITES (comma-separated verifiers, no spaces) and MR_POST_IDS (comma-separated approved numeric IDs). Keep both in Render's environment settings. If you have no approved IDs yet, use the manual method below and omit MR_POST_IDS. The login will work but retrieval will be closed. Disable automatic Blueprint sync if available. Confirm the free plan before applying.
-6. Alternatively choose **New → Web Service** with this repository, Python 3, build command **python -m compileall -q .**, start command **python friends.py**, Free, Auto-Deploy Off, no disk, and the same environment variables. Leave the HTTP health check path unset to use TCP. Do not create both services. Render supplies PORT, RENDER and RENDER_EXTERNAL_HOSTNAME. The process checks the exact Render host and requires its HTTPS forwarding header. A mismatch must be investigated at ingress. Do not disable these checks.
-7. Open the actual HTTPS address Render shows after a successful deployment. It can take a minute to wake. Do not share it until the checks below pass. If blocked, inspect deployment events, service settings and environment names. Never share credentials, private URLs, cookies or raw logs with others.
+1. Preserve the deployed commit and confirm who owns the existing generated 43-character owner credential out of band. Never use invitation order. If unsure, provision a new random 32-byte base64url token without padding in a secure password manager. Use only a high-entropy token for this special credential.
+2. In the dedicated database run schema.sql once as the database owner. Give the application a separate read/write role limited to that database's public tables. No schema creation, no administrative membership. Use the direct connection URL with this role. Never put it in source or browser code.
+3. Configure Render's private environment. MR_DATABASE_URL is the PostgreSQL URL. MR_OWNER_SHA256 is the lowercase SHA-256 hex digest of the owner token without a newline. MR_LOOKUP_KEY is an independent 32-byte random secret encoded as 64 lowercase hex characters. Preserve this key in a secure backup. Loss requires resetting invitations. A mismatch blocks startup. Owner verifier changes end the previous owner session on startup. Drain the old instance first when rotating.
+4. Preserve MR_INVITES for the initial import only. The first transaction excludes the explicit owner digest, deduplicates existing verifier values and assigns generic names and import timestamps. Original names and creation dates are unavailable. The migration marker prevents replay on subsequent startups. Check counts privately and then retire MR_INVITES. Old sessions must sign in again. Legacy random friend tokens upgrade to Argon2id on first login. Never re-import stale lists after deleting an invitation.
+5. Preserve MR_POST_IDS as the comma-separated list of permitted numeric X post IDs. Empty closes retrieval. Remove IDs if permission changes and redeploy. Confirm applicable platform rules and creator permissions before adding posts. Missing denial flags do not establish authorization.
+6. Build with **python -m pip install -r requirements.txt**, start with **python friends.py**. Keep TCP health checks, Free and manual deploys. render.yaml documents the intended settings. Editing it alone does not reconfigure an existing manually created service. Deploy only after approval. Confirm HTTPS, login, owner and friend routes, rejection of admin requests, media playback, download integrity and logout on the real host.
 
-## Check and invite
+## Managing access from a phone or computer
 
-- From a second network, verify that HTTP redirects to HTTPS and that a private browser sees only login. Run python3 -m tests.verify_render YOUR-HOST.onrender.com from the extracted folder using the exact hostname. Use only a temporary tester invitation at the hidden password prompt after confirming the service is yours. This checks HTTPS, login, access boundaries, logout and replay rejection. Revoke the temporary verifier afterward.
-- Check an approved mixed post on desktop and a real phone. Compare original links and metadata, play both qualities, seek, pause, enter fullscreen, then compare each file with its ZIP entry. Try an unapproved ID. Check sign-out, then try the old preview URL. Use a separate low-cap test configuration for limit tests and restore it before inviting anyone.
-- Give each friend the website URL and approved post links, then send only their unique password separately through an encrypted channel. No ChatGPT or Render account is needed for visitors. Credentials are bearer secrets. Never share the private repository or send the verifier. Sign out on shared computers. Feedback copies a draft locally for manual delivery.
-- In Render → service → Environment, add or remove a verifier from MR_INVITES, then save and redeploy. Rotate by replacing an old verifier with a fresh one. Redeploying ends all previous sessions when the old instance stops. For emergency revocation, suspend the service first. Keep at least one verifier or leave it suspended. Edit MR_POST_IDS similarly. Already downloaded copies cannot be recalled. Original CDN links follow the source platform's access model.
+Sign in with the owner password. Use **Create invitation**, enter a nickname, choose an optional last valid UTC date and status, then generate and copy a password or enter and confirm your own. Use a unique password manager value. Copy before saving and share privately only after success. Clear the clipboard. The server cannot return the password. Avoid names containing sensitive information.
+
+Use **Sessions → Refresh** to see unexpired logins. An active session does not prove someone is online. End session signs a friend out once. Disable also blocks future login until enabled. Reset or Remove requires your owner password, ends the friend's session, and changes or deletes the credential. An expired invitation must be replaced. In-flight transfers, existing downloads and external links cannot be recalled. Use **MediaRip** to download and **Owner panel** to return. Always sign out on shared devices.
+
+## Security and recovery
+
+GET /admin and its scripts/styles require the owner. GET /admin/invitations returns only display records and revision numbers. POST at the same path accepts exact JSON payloads with the same Origin and X-MediaRip-Admin header. Never enable cross-origin access. Database transactions serialize changes and reject stale revisions. Secure HttpOnly SameSite=Strict cookies carry signed randomness. PostgreSQL stores only session fingerprints. One session per account, one reserved owner slot. Friend secrets use salted Argon2id (32 MiB, 3 passes, one lane) and a separately keyed HMAC lookup. If the key and database both leak, fast guessing becomes possible. Rotate affected credentials in an incident. The database contains nicknames, dates and login times. Audit logs omit these, request bodies and secrets. Provider backups have separate retention.
+
+A database outage fails closed. Check service status, quotas and configuration without printing environment values. Use Render Suspend to stop service during an incident. Never automatically revert to V1.1 with the old invitation list. Reverting could restore revoked passwords. Prefer a tested compatible release with the same schema and key or keep the app suspended until fixed.
 
 ## Operations
 
@@ -27,6 +31,19 @@ POSTDROP_ settings are positive integers. Defaults in friends.py are WORKERS 12,
 
 Only approved X/Twitter status links enter the provider path via POST /resolve. Short and direct links are disabled for this release. Provider lookups send the ID to FxTwitter. Original links point at X CDN hosts. Temporary session-bound references to server-selected variants expire in 15 minutes or earlier under load. Resubmit the post to refresh. No media storage or full-file buffering. Service operators may retain request metadata. Do not use sensitive posts.
 
-## Updates and rollback
+Database limits per process include 6 simultaneous connections, 8 seconds to connect, 6 seconds per statement, two parallel hashes, 40 owner API calls and 5 owner password confirmations per minute. Watch the Neon project usage page and Render billing metrics. Free capacity varies by provider and is shared with other workloads. Never enable paid overage. Neon sleep retains records. Quota suspension can interrupt access.
 
-Develop in a separate checkout. Run python3 -m unittest discover, python3 samples.py, python3 tests/browser.py, python3 -m tests.beta_browser and python3 -m tests.friends_browser with OpenSSL, Playwright, Chromium, FFmpeg and ffprobe installed. The last command emulates upstream responses only. Preserve a tested Git tag, upload only the reviewed release to the private repo, check the plan again and use Manual Deploy → Deploy a specific commit. Review all Blueprint changes separately. Verify from a second network after each release. Use the dashboard rollback to a previous verified friends deployment if available, or redeploy its commit and restore matching environment settings. On the first release, suspend if verification fails. Never roll back to the unprotected development server.
+## Release checks
+
+Install OpenSSL, FFmpeg, Chromium and Python dependencies in an isolated environment. Keep disposable test databases separate from hosting.
+
+    python -m pip install -r requirements-dev.txt
+    python samples.py
+    python -m unittest discover
+    python tests/browser.py
+    python -m tests.beta_browser
+    python -m tests.friends_browser
+    python -m tests.friends_browser test-results/managed --managed
+    python -m tests.admin_browser test-results/owner
+
+Require database tests to run without skips. These browser suites use local TLS or offline fixtures. Keep changes in a separate branch, tag a passing checkpoint and obtain owner approval before advancing the private release branch and manually deploying the verified revision. Repeat external checks and remove temporary test invitations.

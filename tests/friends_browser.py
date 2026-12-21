@@ -130,7 +130,17 @@ if __name__=='__main__':
     with tempfile.TemporaryDirectory() as tmp,sync_playwright() as p,patch('core.open_url',side_effect=remote):
         srv,pw,_=start(tmp)
         srv.RequestHandlerClass=friends.Friends
-        srv.gate=friends.FriendsGate(srv.gate.origin,srv.gate.invites[0],POST)
+        pg = None
+        if '--managed' in sys.argv[2:]:
+            import pgserver
+            import secrets
+            from accounts import Directory, digest
+            pg = pgserver.get_server(tmp + '/db')
+            records = Directory(pg.get_uri(),digest(secrets.token_urlsafe(32)),
+                                secrets.token_hex(32),digest(pw),local=True)
+            srv.gate = friends.ManagedGate(srv.gate.origin,records,POST)
+        else:
+            srv.gate=friends.FriendsGate(srv.gate.origin,srv.gate.invites[0],POST)
         try:
             browser=p.chromium.launch(executable_path=shutil.which('chromium'))
             for width in (1366,390,320):
@@ -139,3 +149,5 @@ if __name__=='__main__':
         finally:
             srv.shutdown()
             srv.server_close()
+            if pg:
+                pg.cleanup()

@@ -216,3 +216,4 @@ dd.missing { font-size: 14px; font-weight: normal; color: var(--quiet); }
 #feedback { max-height: 92svh; overflow: auto; }
 #feedback textarea { resize: vertical; }
 .access .failed { color: #ff9cb0; }
+#owner-link { margin-right:auto; padding-inline:0; color:var(--focus); }

@@ -37,8 +37,8 @@ class Gate:
         if not re.fullmatch(r'https://[a-z0-9.-]+(?::[0-9]{1,5})?', origin):
             raise ValueError('Expected an HTTPS origin')
         self.origin = origin
-        self.invites = hashes.split(',')
-        if not 1 <= len(self.invites) <= 32 or not all(
+        self.invites = [] if hashes is None else hashes.split(',')
+        if (hashes is not None and not 1 <= len(self.invites) <= 32) or not all(
                 re.fullmatch('[0-9a-f]{64}', v) for v in self.invites):
             raise ValueError('Set MR_INVITES to the generated SHA-256 verifiers')
         self.sessions = {}
@@ -106,7 +106,7 @@ class Beta(Handler):
             value = 'same-origin'  # preserve Origin for same-origin form POSTs
         if keyword == 'Content-Security-Policy':
             value = value.replace(' https://pbs.twimg.com', '')
-            if self.path in ('/', '/login'):
+            if self.path in ('/', '/login', '/admin'):
                 value = value.replace("frame-ancestors 'self'", "frame-ancestors 'none'")
         super().send_header(keyword, value)
 
@@ -135,7 +135,8 @@ class Beta(Handler):
 
     def redirect(self, token=''):
         age = self.server.gate.ttl if token else 0
-        self.begin(303, 'text/plain', 0, {'Location': '/',
+        target = '/admin' if token and getattr(self, 'owner_login', False) else '/'
+        self.begin(303, 'text/plain', 0, {'Location': target,
                    'Set-Cookie': f'{COOKIE}={token}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age={age}'})
 
     def trusted_transport(self):
@@ -165,7 +166,7 @@ class Beta(Handler):
             length = self.headers.get('Content-Length', '')
             if (self.headers.get_content_type() != 'application/x-www-form-urlencoded'
                     or len(self.headers.get_all('Content-Length', [])) != 1
-                    or not re.fullmatch('[0-9]{1,3}', length)):
+                    or not re.fullmatch('[0-9]{1,4}', length) or int(length)>2048):
                 raise core.AppError('request')
             try:
                 password = fields(self.rfile.read(int(length)).decode()).get('password', '')
@@ -177,18 +178,27 @@ class Beta(Handler):
                 return self.page('login.html', 429, 'Too many attempts. Wait one minute and retry.')
             try:
                 new = gate.access(password=password)
-            except core.AppError:
+                if new and hasattr(gate, 'directory'):
+                    self.owner_login = gate.directory.is_owner(password)
+            except core.AppError as error:
+                if error.code == 'directory':
+                    return self.page('login.html', 503, error.message)
                 return self.page('login.html', 503, 'All tester slots are busy. Please try later.')
             if not new:
                 return self.page('login.html', 401, 'Invalid invitation password. Please try again.')
             return self.redirect(new)
         identity = gate.access(token)
         if not identity:
-            if self.path == '/' and self.command == 'GET':
+            if self.path in ('/', '/admin') and self.command == 'GET':
                 return self.page('login.html')
             raise core.AppError('login')
         if self.headers.get('Sec-Fetch-Site') in ('same-site', 'cross-site'):
             raise core.AppError('restricted')
+        self.is_owner = identity == 'owner' and hasattr(gate, 'directory')
+        if req.path.startswith('/admin'):
+            if not self.is_owner:
+                raise core.AppError('owner' if hasattr(gate, 'directory') else 'restricted')
+            return self.administration(req, token)
         if self.command == 'GET' and self.path == '/':
             return self.page('index.html')
         if self.command == 'GET' and self.path == '/app.js':

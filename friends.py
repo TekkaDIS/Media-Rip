@@ -65,12 +65,30 @@ class FriendsGate(beta.Gate):
             return self.grants[ref][2]
 
 
+class ManagedGate(FriendsGate):
+    def __init__(self, origin, directory, ids):
+        super().__init__(origin, None, ids)
+        self.directory = directory
+
+    def access(self, token='', password=None, revoke=False):
+        if password is not None:
+            return self.directory.login(password, self.ttl, self.capacity)
+        return self.directory.session(token, revoke)
+
+
 class Friends(beta.Beta):
+    def administration(self, req, token):
+        from accounts import respond
+        return respond(self, req, token)
+
     def page(self, name, status=200, error=''):
         if name != 'index.html':
             return super().page(name, status, error)
         html = (server.ROOT / name).read_text()
-        html = html.replace('<!-- beta -->', (server.ROOT / 'panel.html').read_text())
+        panel = (server.ROOT / 'panel.html').read_text()
+        if self.is_owner:
+            panel = panel.replace('<b>Private beta</b>', '<a href="/admin" id="owner-link">Owner panel</a>')
+        html = html.replace('<!-- beta -->', panel)
         html = html.replace('id="lookup"', 'id="lookup" data-friends')
         html = html.replace('Save photos, videos and GIFs from public X (Twitter) posts.',
                             'Invited testers only. Use an approved X post from your host.')
@@ -137,7 +155,13 @@ def serve():
     host = os.environ['RENDER_EXTERNAL_HOSTNAME']
     if os.environ.get('RENDER') != 'true' or not re.fullmatch(r'[a-z0-9-]+\.onrender\.com', host):
         raise ValueError('Expected the Render-provided hostname on Render')
-    gate = FriendsGate('https://' + host, os.environ['MR_INVITES'], os.getenv('MR_POST_IDS',''))
+    from accounts import Directory
+    try:
+        records = Directory(os.environ['MR_DATABASE_URL'], os.environ['MR_OWNER_SHA256'],
+                            os.environ['MR_LOOKUP_KEY'], os.getenv('MR_INVITES', ''))
+    except Exception:
+        raise SystemExit('Invitation database unavailable. Check private configuration.') from None
+    gate = ManagedGate('https://' + host, records, os.getenv('MR_POST_IDS',''))
     with server.Server(('0.0.0.0', int(os.environ['PORT'])), Render) as httpd:
         httpd.gate = gate
         httpd.serve_forever()

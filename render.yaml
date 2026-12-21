@@ -4,10 +4,14 @@ services:
     runtime: python
     plan: free
     autoDeployTrigger: "off"
-    buildCommand: python -m compileall -q .
+    buildCommand: python -m pip install -r requirements.txt
     startCommand: python friends.py
     envVars:
-      - key: MR_INVITES
+      - key: MR_DATABASE_URL
+        sync: false
+      - key: MR_OWNER_SHA256
+        sync: false
+      - key: MR_LOOKUP_KEY
         sync: false
       - key: MR_POST_IDS
         sync: false

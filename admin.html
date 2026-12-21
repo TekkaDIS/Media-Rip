@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Owner panel — MediaRip</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/admin.css">
+<script defer src="/admin.js"></script>
+</head>
+<body>
+<header>
+  <strong class="brand"><img src="/mark.svg" alt="" width="40" height="36"><span>Media<b>Rip</b></span></strong>
+  <nav aria-label="Account"><a href="/">MediaRip <span aria-hidden="true">↗</span></a>
+    <form method="post" action="/logout"><button>Sign out</button></form>
+  </nav>
+</header>
+<main>
+  <div class="top">
+    <div><small>PRIVATE BETA</small><h1>Owner panel<span>.</span></h1></div>
+    <button class="primary" id="new" disabled><span aria-hidden="true">＋</span>Create invitation</button>
+  </div>
+  <div id="notice" role="status"></div>
+  <div class="toolbar">
+    <div class="tabs" aria-label="Views" role="group">
+      <button id="friends" aria-pressed="true">Invitations <span></span></button>
+      <button id="sessions" aria-pressed="false">Sessions <span></span></button>
+    </div>
+    <button id="refresh" aria-label="Refresh list"><span aria-hidden="true">↻</span> Refresh</button>
+  </div>
+  <section id="list" aria-label="Invitation records">Loading invitations…</section>
+  <p id="hint"></p>
+</main>
+<footer><b>© 2026 MediaRip</b><span>Owner access only</span></footer>
+<dialog id="editor" aria-labelledby="title">
+  <form method="post" id="change" autocomplete="off">
+    <h2 id="title"></h2>
+    <p id="detail"></p>
+    <div id="person">
+      <label>Friend’s name<input id="nickname" maxlength="40" placeholder="Name or nickname" required></label>
+      <div class="pair">
+        <label>Expires (optional)<input id="expiry" type="date"></label>
+        <label>Status<select id="enabled"><option value="yes">Active</option><option value="no">Disabled</option></select></label>
+      </div>
+    </div>
+    <div id="credentials">
+      <label>Password<input id="password" type="password" minlength="16" maxlength="128" autocomplete="new-password" required></label>
+      <div class="tools"><button type="button" id="generate">Generate</button><button type="button" id="copy">Copy password</button></div>
+      <div id="clipboard" role="status"></div>
+      <label>Confirm password<input id="confirm" type="password" maxlength="128" autocomplete="new-password" required></label>
+      <p>Use 16+ characters with mixed case, numbers and symbols, or a long passphrase. Copy it now. Saved passwords can’t be viewed.</p>
+    </div>
+    <label id="reauth">Your owner password<input id="owner" type="password" autocomplete="current-password" required></label>
+    <div id="warning" role="alert"></div>
+    <div class="submit"><button type="button" id="cancel">Cancel</button><button class="primary" id="save"></button></div>
+  </form>
+</dialog>
+</body>
+</html>
