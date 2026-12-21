@@ -133,7 +133,7 @@ def remaining(deadline):
     return min(core.TIMEOUT, seconds)
 
 
-def chunks(response, length, deadline):
+def chunks(response, length, deadline, *, reserved=False):
     sent = 0
     while length is None or sent < length:
         remaining(deadline)
@@ -147,7 +147,8 @@ def chunks(response, length, deadline):
         if sent > core.MAX_FILE:
             raise AppError('size')
         remaining(deadline)
-        core.bandwidth.check(len(block))
+        if not reserved:
+            core.bandwidth.check(len(block))
         yield block
 
 
@@ -176,7 +177,7 @@ def deliver(handler, file, mode):
         if mode == 'stream' and (response.status == 206 or response.headers.get('Accept-Ranges') == 'bytes'):
             headers['Accept-Ranges'] = 'bytes'
         handler.begin(response.status, mime, length, headers)
-        for block in chunks(response, length, deadline):
+        for block in chunks(response, length, deadline, reserved=getattr(handler, 'media_reserved', False)):
             if length is None:
                 handler.wfile.write(b'%X\r\n' % len(block) + block + b'\r\n')
             else:
@@ -236,7 +237,7 @@ def bundle(handler, items):
                             handler.begin(200, 'application/zip', length, {
                                 'Content-Disposition': f'attachment; filename="mediarip-x-{file.post}.zip"'})
                         with archive.open(name, 'w') as entry:
-                            for block in chunks(response, size, deadline):
+                            for block in chunks(response, size, deadline, reserved=getattr(handler, 'media_reserved', False)):
                                 entry.write(block)
             except Exception:
                 sink.failed = True

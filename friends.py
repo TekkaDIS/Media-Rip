@@ -86,7 +86,9 @@ class Friends(beta.Beta):
         if status in (200, 206) and kind in (*delivery.TYPES, 'application/zip'):
             if length is None:
                 raise core.AppError('unknown_size')
-            self.server.gate.reserve(length)
+            # Reject before committing headers. Interrupted transfers remain charged.
+            self.server.gate.reserve(length, core.bandwidth)
+            self.media_reserved = True
         super().begin(status, kind, length, extra)
 
     def serve_media(self, req, token):

@@ -50,13 +50,15 @@ class Gate:
         self.limit = core.setting('DAILY_MIB', 96, 4096) * 1024**2
         self.day = self.used = 0
 
-    def reserve(self, length):
+    def reserve(self, length, minute=None):
         with self.lock:
             day = int(time.time() // 86400)
             if day > self.day:
                 self.day, self.used = day, 0
             if self.used + length > self.limit:
                 raise core.AppError('quota')
+            if minute is not None:
+                minute.check(length)
             self.used += length
             logging.info('beta media reserved today: %d / %d bytes', self.used, self.limit)
 

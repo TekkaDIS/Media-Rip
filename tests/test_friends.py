@@ -97,3 +97,22 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(self.call('/download?url='+ref)[0],429)
         self.login()
         self.assertEqual(self.call('/stream?url='+ref)[0],403)
+
+    def test_minute_budget_before_headers(self):
+        self.login()
+        image,video = self.lookup()
+        photo = image['variants'][0]['ref']
+        ref = video['variants'][0]['ref']
+        budget = core.ByteBudget(len(PNG)+10)
+        with patch('core.bandwidth',budget):
+            self.assertEqual(self.call('/image?url='+photo)[2], PNG)
+            for route,body in [('/download?url='+ref,None),
+                               ('/bundle',urlencode({'items':json.dumps([{'url':photo},{'url':ref}])}))]:
+                code,headers,data = self.call(route,body)
+                self.assertEqual(code,429)
+                self.assertNotIn('Content-Disposition',headers)
+                self.assertEqual(json.loads(data)['error']['code'],'rate_limit')
+            self.assertEqual(budget.total,len(PNG))
+            self.assertEqual(self.gate.used,len(PNG))
+            self.assertEqual(self.call('/stream?url='+ref,Range='bytes=0-9')[2],VIDEO[:10])
+            self.assertEqual(budget.total,len(PNG)+10)
