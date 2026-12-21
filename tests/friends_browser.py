@@ -21,6 +21,15 @@ def test_release(browser, srv, pw, width, out, files):
                             permissions=['clipboard-read','clipboard-write'])
     page.set_default_timeout(8000)
     errors = []
+    pending = set()
+    def check_probe(request):
+        if '/metadata?' in request.url:
+            pending.add(request)
+            if len(pending)>1:
+                errors.append('concurrent metadata requests')
+    page.on('request',check_probe)
+    page.on('requestfinished',lambda r: pending.discard(r))
+    page.on('requestfailed',lambda r: pending.discard(r))
     page.on('pageerror',lambda e:errors.append(e))
     page.on('request',lambda r:errors.append('unexpected host') if not r.url.startswith(base+'/') else None)
     def snap(label):

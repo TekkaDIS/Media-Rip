@@ -45,10 +45,12 @@ async function readJSON(path, signal, timeout, options = {}) {
 function metadataQueue(signal) {
   const cache = new Map()
   const queue = []
+  // Leave a probe available for another invitation on the two-probe free instance.
+  const concurrency = $('#lookup').hasAttribute('data-friends') ? 1 : 3
   let pending = 0
 
   function run() {
-    while (pending < 3 && queue.length && !signal.aborted) {
+    while (pending < concurrency && queue.length && !signal.aborted) {
       const { url, resolve } = queue.shift()
       pending++
       readJSON('/metadata?url=' + encodeURIComponent(url), signal, 12000)
