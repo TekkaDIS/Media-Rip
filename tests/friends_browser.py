@@ -9,9 +9,13 @@ from unittest.mock import patch
 from playwright.sync_api import sync_playwright, expect
 from tests.test_beta import start
 from tests.test_http import POST, PHOTO, Response
-from tests.browser import exercise
+from tests.browser import exercise, png
 import friends
+import core
 import samples
+
+SECOND = PHOTO.replace('Example','Second')
+PORTRAIT = png(240,360,(141,32,57))
 
 
 def test_release(browser, srv, pw, width, out, files):
@@ -49,6 +53,7 @@ def test_release(browser, srv, pw, width, out, files):
     expect(page.locator('#beta')).to_be_visible()
     snap('home')
     page.click('#help-button')
+    expect(page.locator('dialog[aria-labelledby=instructions]')).to_contain_text('public X or Twitter post link')
     snap('help')
     page.keyboard.press('Escape')
     page.click('#report')
@@ -59,8 +64,20 @@ def test_release(browser, srv, pw, width, out, files):
     page.click('#dismiss')
     page.fill('#lookup input','https://x.com/i/status/1')
     page.click('.go')
-    expect(page.locator('#message')).to_contain_text('permitted')
+    expect(page.locator('#message')).to_contain_text('restricted')
     snap('denied')
+    page.click('#clear')
+    page.fill('#lookup input','https://mobile.twitter.com/i/status/222/photo/1?s=19')
+    page.click('.go')
+    photos = page.locator('article img')
+    expect(photos).to_have_count(2)
+    for i,width_px in enumerate((640,240)):
+        assert photos.nth(i).evaluate('async i=>{await i.decode();return i.naturalWidth}') == width_px
+    with page.expect_download() as bundle:
+        page.click('#download-all')
+    with zipfile.ZipFile(bundle.value.path()) as archive:
+        assert [archive.read(n) for n in archive.namelist()] == [files[PHOTO], PORTRAIT]
+    snap('photos')
     page.click('#clear')
     page.evaluate('s=>navigator.clipboard.writeText(s)','https://x.com/i/status/'+POST)
     page.click('#paste')
@@ -115,6 +132,13 @@ if __name__=='__main__':
     for name in samples.VIDEOS:
         files['https://video.twimg.com/test/vid/'+name[9:-4]+'/a.mp4']=(samples.ROOT/name).read_bytes()
     def remote(url,method='GET',byte_range=None,timeout=None):
+        if url==SECOND:
+            return Response(PORTRAIT,'image/png',method=method)
+        if url=='https://api.fxtwitter.com/i/status/222':
+            items=[{'type':'photo','url':u} for u in (PHOTO,SECOND)]
+            return Response(json.dumps({'tweet':{'id':'222','media':{'all':items}}}).encode(),'application/json')
+        if url=='https://api.fxtwitter.com/i/status/1':
+            return Response(b'{"code":403}', 'application/json')
         if url=='https://api.fxtwitter.com/i/status/'+POST:
             items=[{'type':'photo','url':PHOTO,'width':640,'height':360},
                    {'type':'video','duration':8,'variants':[{'url':u} for u in list(files)[1:]]}]
@@ -138,12 +162,14 @@ if __name__=='__main__':
             pg = pgserver.get_server(tmp + '/db')
             records = Directory(pg.get_uri(),digest(secrets.token_urlsafe(32)),
                                 secrets.token_hex(32),digest(pw),local=True)
-            srv.gate = friends.ManagedGate(srv.gate.origin,records,POST)
+            srv.gate = friends.ManagedGate(srv.gate.origin,records)
         else:
-            srv.gate=friends.FriendsGate(srv.gate.origin,srv.gate.invites[0],POST)
+            srv.gate=friends.FriendsGate(srv.gate.origin,srv.gate.invites[0])
         try:
             browser=p.chromium.launch(executable_path=shutil.which('chromium'))
             for width in (1366,390,320):
+                # Independent viewport cases must not consume each other’s per-user allowance.
+                srv.gate.rate = core.Window(srv.gate.rate.limit)
                 test_release(browser,srv,pw,width,out,files)
             browser.close()
         finally:

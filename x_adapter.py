@@ -82,16 +82,18 @@ def _restricted(record, *, nested=False):
             if _restricted(value, nested=True):
                 return True
         if isinstance(value, str):
-            value = value.lower()
-        if name in {"protected", "private", "restricted", "isprotected", "withheld",
+            value = value.strip().lower()
+        if name in {"visibility", "audience"} and value in ("private", "protected", "followers", "restricted"):
+            return True
+        if name in {"protected", "iswithheld", "isdownloadrestricted", "isdownloadblocked", "private", "restricted", "isprotected", "withheld",
                     "isprivate", "isrestricted", "downloadsdisabled", "isdownloaddisabled",
                     "downloadrestricted", "downloadblocked", "downloaddisabled", "nodownload"}:
             if value in (True, "true", "1"):
                 return True
-        if name in {"downloadable", "isdownloadable", "candownload", "allowdownload",
+        if name in {"allowdownloadstatus", "downloadpermission", "downloadable", "isdownloadable", "candownload", "allowdownload",
                     "allowdownloads", "downloadallowed", "downloadenabled", "downloadsallowed",
                     "isdownloadenabled", "isdownloadallowed", "downloadsenabled"}:
-            if value in (False, "false", "0", "disabled", "denied"):
+            if value in (False, "false", "0", "disabled", "denied", "blocked", "not_allowed"):
                 return True
     return False
 
@@ -213,9 +215,12 @@ def _post_media(data, post_id):
     return items
 
 
-def resolve(url):
+def resolve(url, *, posts_only=False):
     """Return original post order, original 1-based indices and best-first choices."""
     parts = _parse(url)
+    # Hosted lookups accept only status links. Never resolve redirects or relay pasted CDN URLs.
+    if posts_only and not _POST_HOST.fullmatch(parts.netloc):
+        raise AppError("unsupported")
     if parts.netloc in {_IMAGE, _VIDEO}:
         direct = media(url)
         # A pasted URL alone is not trusted as proof of dimensions or duration.

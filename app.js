@@ -471,6 +471,9 @@ $('#lookup').onsubmit = async event => {
   }
 }
 
+// Keep native GET submission disabled until the lookup handler is installed.
+setBusy(false)
+
 if ($('#beta')) {
   const box = $('#feedback')
   const note = $('#note')

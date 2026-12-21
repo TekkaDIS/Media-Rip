@@ -21,7 +21,7 @@ ORIGIN = 'https://' + HOST
 class ReleaseTests(unittest.TestCase):
     def setUp(self):
         self.password = secrets.token_urlsafe(32)
-        self.gate = friends.FriendsGate(ORIGIN,hashlib.sha256(self.password.encode()).hexdigest(), POST)
+        self.gate = friends.FriendsGate(ORIGIN,hashlib.sha256(self.password.encode()).hexdigest())
         self.srv = server.Server(('127.0.0.1',0),friends.Render)
         self.srv.gate = self.gate
         threading.Thread(target=self.srv.serve_forever,args=(.02,),daemon=True).start()
@@ -66,8 +66,9 @@ class ReleaseTests(unittest.TestCase):
 
     def test_denied(self):
         self.login()
-        for u in ('https://x.com/i/status/111','https://t.co/sample',ITEMS[0]['url']):
-            self.assertEqual(self.call('/resolve',urlencode({'url':u}))[0],403)
+        for u in ('https://x.com/i/status/no','https://t.co/sample',ITEMS[0]['url'],
+                  'https://x.com.invalid/i/status/111','https://127.0.0.1/i/status/111'):
+            self.assertEqual(self.call('/resolve',urlencode({'url':u}))[0],400)
         for path in ('/stream','/download','/metadata','/image'):
             self.assertEqual(self.call(path+'?'+urlencode(ITEMS[0]))[0],403)
         self.assertEqual(self.call('/bundle',urlencode({'items':json.dumps(ITEMS)}))[0],403)
@@ -116,3 +117,45 @@ class ReleaseTests(unittest.TestCase):
             self.assertEqual(self.gate.used,len(PNG))
             self.assertEqual(self.call('/stream?url='+ref,Range='bytes=0-9')[2],VIDEO[:10])
             self.assertEqual(budget.total,len(PNG)+10)
+
+    def test_dynamic_posts(self):
+        self.login()
+        photo = ITEMS[0]['url']
+        with patch('x_adapter.provider_json') as lookup:
+            for post, count in [('111',1),('222',2),('333',4)]:
+                photos = [{'type':'photo','url':photo}
+                          for i in range(count)]
+                lookup.return_value = {'tweet':{'id':post,'media':{'all':photos}}}
+                link = f'https://mobile.twitter.com/news/status/{post}/photo/1?s=19&extra=ignored'
+                code,_,raw = self.call('/resolve',urlencode({'url':link}))
+                self.assertEqual(code,200)
+                lookup.assert_called_with('https://api.fxtwitter.com/i/status/'+post)
+                rows = json.loads(raw)
+                self.assertEqual(len(rows),count)
+                for i,row in enumerate(rows,1):
+                    self.assertEqual((row['postId'],row['index']),(post,i))
+                    ref = row['variants'][0]['ref']
+                    code,h,body = self.call('/download?url='+ref)
+                    self.assertEqual((code,body),(200,PNG))
+                    self.assertIn(post,h['Content-Disposition'])
+        self.assertNotIn(b'approved',self.call('/')[2])
+
+    def test_dynamic_denials(self):
+        self.login()
+        photo = {'type':'photo','url':ITEMS[0]['url']}
+        for record,status in [({'code':404},404),({'tweet':{'deleted':True}},404),
+                              ({'tweet':{'id':'999'}},502),({'tweet':{'id':'111'}},422),
+                              ({'tweet':{'author':{'protected':True}}},403),
+                              ({'tweet':{'visibility':'private'}},403),
+                              ({'tweet':{'media':{'all':[dict(photo,allow_download_status='denied')]}}},403)]:
+            with patch('x_adapter.provider_json',return_value=record):
+                self.assertEqual(self.call('/resolve','url=https://x.com/i/status/111')[0],status)
+                self.assertFalse(self.gate.grants)
+
+    def test_session_rate_before_provider(self):
+        self.login()
+        self.gate.rate = core.Window(1)
+        self.lookup()
+        self.remote.reset_mock()
+        self.assertEqual(self.call('/resolve','url=https://x.com/i/status/111')[0],429)
+        self.remote.assert_not_called()

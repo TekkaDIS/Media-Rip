@@ -19,35 +19,31 @@ import server
 import x_adapter
 
 core.ERRORS.update({
-    'approval': (403, 'Use a permitted X post from your host’s invitation. Direct media links are disabled.'),
+    'post_link': (400, 'Paste a full public X or Twitter post link. Direct media and shortened links are unsupported.'),
     'expired': (403, 'This media selection expired. Submit the post again.'),
     'unknown_size': (413, 'Unable to verify the file size. Choose another quality.'),
 })
 
 
 class FriendsGate(beta.Gate):
-    def __init__(self, origin, hashes, ids):
+    def __init__(self, origin, hashes):
         super().__init__(origin, hashes)
-        self.posts = frozenset(ids.split(',')) if ids else frozenset()
-        if len(self.posts) > 50 or any(not re.fullmatch('[0-9]{1,22}', i) for i in self.posts):
-            raise ValueError('MR_POST_IDS requires comma-separated numeric post IDs')
         self.grants = OrderedDict()
 
     def select(self, token, link):
-        parts = x_adapter._parse(link)
-        if parts.netloc == 't.co' or parts.netloc.endswith('twimg.com'):
-            raise core.AppError('approval')
-        post = x_adapter._post_id(parts)
-        if post not in self.posts:
-            raise core.AppError('approval')
-        results = x_adapter.resolve('https://x.com/i/status/' + post)
+        try:
+            results = x_adapter.resolve(link, posts_only=True)
+        except core.AppError as error:
+            if error.code in ('unsupported', 'invalid_url'):
+                raise core.AppError('post_link') from None
+            raise
         with self.lock:
             self.expire()
             for item in results:
                 for variant in item['variants']:
                     ref = secrets.token_hex(16)
                     variant['ref'] = ref
-                    file = delivery.File.parse(dict(url=variant['url'], post=post, index=item['index']))
+                    file = delivery.File.parse(dict(url=variant['url'], post=item['postId'], index=item['index']))
                     self.grants[ref] = (time.monotonic()+900, token, file)
             while len(self.grants) > 2048:
                 self.grants.popitem(last=False)
@@ -66,8 +62,8 @@ class FriendsGate(beta.Gate):
 
 
 class ManagedGate(FriendsGate):
-    def __init__(self, origin, directory, ids):
-        super().__init__(origin, None, ids)
+    def __init__(self, origin, directory):
+        super().__init__(origin, None)
         self.directory = directory
 
     def access(self, token='', password=None, revoke=False):
@@ -90,12 +86,11 @@ class Friends(beta.Beta):
             panel = panel.replace('<b>Private beta</b>', '<a href="/admin" id="owner-link">Owner panel</a>')
         html = html.replace('<!-- beta -->', panel)
         html = html.replace('id="lookup"', 'id="lookup" data-friends')
-        html = html.replace('Save photos, videos and GIFs from public X (Twitter) posts.',
-                            'Invited testers only. Use an approved X post from your host.')
+        html = html.replace('Post or media link', 'Public X or Twitter post link')
         html = html.replace('Paste a public X or Twitter post link, or a direct Twitter media link.',
-                            'Paste an approved X or Twitter post link. Use only material you have permission to save.')
+                            'Paste a public X or Twitter post link. Only save media you have permission to download.')
         html = html.replace('No sign-in required.', 'An invitation is required.').replace(
-            'Direct links skip this step.', 'Direct media and shortened links are disabled.')
+            'Direct links skip this step.', 'Use a full post URL. Short links and direct media URLs are unsupported.')
         body = html.encode()
         self.begin(200, 'text/html; charset=utf-8', len(body))
         self.wfile.write(body)
@@ -161,7 +156,7 @@ def serve():
                             os.environ['MR_LOOKUP_KEY'], os.getenv('MR_INVITES', ''))
     except Exception:
         raise SystemExit('Invitation database unavailable. Check private configuration.') from None
-    gate = ManagedGate('https://' + host, records, os.getenv('MR_POST_IDS',''))
+    gate = ManagedGate('https://' + host, records)
     with server.Server(('0.0.0.0', int(os.environ['PORT'])), Render) as httpd:
         httpd.gate = gate
         httpd.serve_forever()

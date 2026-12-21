@@ -39,7 +39,7 @@ def verify(host):
     finally:
         assert call('/logout','')[0]==303
     assert call('/app.js')[0]==401
-    print('PASS session, media guard and logout. Test approved media in a browser next.')
+    print('PASS session, media guard and logout. Test permitted public posts in a browser next.')
 
 
 if __name__=='__main__':

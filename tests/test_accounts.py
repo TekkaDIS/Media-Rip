@@ -59,7 +59,7 @@ class Accounts(unittest.TestCase):
             digest(self.legacy) + "," + digest(self.owner),
             local=True,
         )
-        self.g = self.srv.gate = friends.ManagedGate(self.srv.gate.origin, self.db, "")
+        self.g = self.srv.gate = friends.ManagedGate(self.srv.gate.origin, self.db)
 
     def sign(self, pw, redirect="/", status=303):
         code, _, headers = self.request("/login", urlencode({"password": pw}))

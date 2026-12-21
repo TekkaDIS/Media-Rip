@@ -137,7 +137,7 @@ if __name__ == "__main__":
                         pg.get_uri(), digest(pw), secrets.token_hex(32), local=True
                     )
                     srv.RequestHandlerClass = friends.Friends
-                    srv.gate = friends.ManagedGate(srv.gate.origin, directory, "")
+                    srv.gate = friends.ManagedGate(srv.gate.origin, directory)
                     exercise(browser, srv, pw, width, out)
                 finally:
                     srv.shutdown()
