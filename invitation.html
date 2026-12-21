@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>MediaRip • Private invitation helper</title>
+<style>
+:root{color-scheme:dark;font:16px/1.5 system-ui;background:#0d0d0f;color:#e1e1e5}
+body{max-width:540px;margin:7vh auto;padding:24px}b{color:#c8c9cd;font-size:1.4rem;letter-spacing:-.06em}
+em{color:#dd5271;font-style:normal}button{background:#b12d4b;padding:13px 20px;color:white;border:0;border-radius:10px;font:inherit;font-weight:bold;cursor:pointer}
+input{display:block;box-sizing:border-box;width:100%;margin:6px 0 14px;padding:12px;border-radius:9px;border:1px solid #73737b;background:#19191d;font:15px monospace}
+p{color:#c8c9cd}h1{font-size:1.8rem}section{margin-top:26px}small{color:#c8c9cd}
+</style>
+<b>Media<em>Rip</em></b>
+<h1>Create one private invitation</h1>
+<p>Open this file on your own device. Nothing is uploaded or saved here. Save both values in your password manager before closing. Generate one pair per person.</p>
+<button id="generate">Generate invitation</button>
+<section hidden>
+<label>1. Password • send only to this friend<input readonly type="password" id="pw" autocomplete="off"></label>
+<button id="copy">Copy password</button>
+<p>2. Verifier • keep private. Add this value to MR_INVITES in Render. Keep the existing values, separated with commas and no spaces.</p>
+<input aria-label="Verifier" id="digest" readonly>
+<button id="copyhash">Copy verifier</button>
+</section>
+<p id="msg" role="status"></p>
+<small>Close and reopen for a new pair. Clear clipboard history after use. Never commit either value.</small>
+<script>
+const get = id => document.getElementById(id)
+get('generate').onclick = async () => {
+  if ((location.protocol !== 'file:' && location.hostname !== '127.0.0.1') || !crypto.subtle) {
+    get('msg').textContent = 'Download and open this HTML file locally in a modern browser.'
+    return
+  }
+  const value = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replaceAll('+','-').replaceAll('/','_').replaceAll('=','')
+  const bytes = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))
+  get('digest').value = Array.from(new Uint8Array(bytes), n => n.toString(16).padStart(2,'0')).join('')
+  get('pw').value = value
+  document.querySelector('section').hidden=false
+  get('generate').hidden=true
+}
+async function copy(id) {
+  try {
+    await navigator.clipboard.writeText(get(id).value)
+    get('msg').textContent = id==='pw' ? 'Password copied.' : 'Verifier copied.'
+  } catch {
+    get(id).type='text'
+    get(id).select()
+    get('msg').textContent='Copy the selected value manually in a private place.'
+  }
+}
+get('copy').onclick=()=>copy('pw')
+get('copyhash').onclick=()=>copy('digest')
+</script>
+</html>

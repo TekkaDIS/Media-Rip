@@ -1,0 +1,17 @@
+<nav id="beta" aria-label="Beta controls">
+  <b>Private beta</b>
+  <button id="report" type="button">Feedback</button>
+  <form method="post" action="/logout"><button>Sign out</button></form>
+</nav>
+<dialog id="feedback" aria-labelledby="report-title">
+  <h2 id="report-title">Beta feedback</h2>
+  <p>Copy your report and send it to the person who invited you. Leave out links, passwords and personal details.</p>
+  <label>Topic<select id="topic">
+    <option>Bug</option><option>Download</option><option>Playback</option>
+    <option>Unsupported link</option><option>Mobile</option><option>Interface</option><option>General</option>
+  </select></label>
+  <label>What happened?<textarea id="note" maxlength="1000" rows="4"></textarea></label>
+  <div role="status" id="copied"></div>
+  <button class="primary" id="copy-report">Copy report</button>
+  <button id="dismiss">Close</button>
+</dialog>

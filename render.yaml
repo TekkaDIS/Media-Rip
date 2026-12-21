@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: mediarip-friends
+    runtime: python
+    plan: free
+    autoDeployTrigger: "off"
+    buildCommand: python -m compileall -q .
+    startCommand: python friends.py
+    envVars:
+      - key: MR_INVITES
+        sync: false
+      - key: MR_POST_IDS
+        sync: false

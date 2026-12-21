@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MediaRip — X / Twitter media downloader</title>
+  <meta name="description" content="Preview photos, GIFs and videos from public X (Twitter) posts, select video quality and download your chosen files with MediaRip.">
+  <meta name="theme-color" content="#0D0D0F">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+<svg aria-hidden="true" class="symbols" width="0" height="0"><defs>
+  <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-6-6 6 6 6-6M4 16v5h16v-5"/></symbol>
+  <symbol id="link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2" transform="translate(1 1) scale(.92)"/></symbol>
+  <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 4 3q-1 .5-1 2m0 3h.01"/></symbol>
+  <symbol id="photo" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5"/><path d="m4 18 5-5 3 3 5-6 4 5"/></symbol>
+  <symbol id="film" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M10 8v8l6-4z"/></symbol>
+</defs></svg>
+
+<header>
+  <strong class="brand"><img src="/mark.svg" width="40" height="36" alt=""><span>Media<b>Rip</b></span></strong>
+  <button id="help-button"><svg class="icon" aria-hidden="true"><use href="#help"/></svg>How it works</button>
+</header>
+<!-- beta -->
+<main>
+<div class="hero">
+  <img class="claw" src="/mark.svg" width="76" height="68" alt="">
+  <h1>Rip it<span>.</span></h1>
+  <p class="tagline">Preview. Select. Download.</p>
+  <form id="lookup">
+    <div class="entry">
+      <svg class="icon" aria-hidden="true"><use href="#link"/></svg>
+      <input aria-label="Post or media link" required placeholder="Paste an X or Twitter link…" inputmode="url" autocomplete="off" spellcheck="false" autocapitalize="off">
+      <button type="button" id="clear" aria-label="Clear link and results" title="Clear link and results" hidden>
+        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg>
+      </button>
+      <button type="button" id="paste">
+        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 5H5v16h14V5h-3M9 3h6v4H9z"/></svg>Paste
+      </button>
+    </div>
+    <button class="go primary" type="submit">
+      <span>Get media</span><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>
+    </button>
+  </form>
+  <small class="platform"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2 2h6.4l5.4 7.3L20.1 2h2l-7.4 8.5L22.9 22h-6.5l-5.8-8L3.7 22h-2l8-9.3ZM5 3.5 17.2 20.4H20L7.6 3.5Z"/></svg><span>Save photos, videos and GIFs from public X (Twitter) posts.</span></small>
+  <div role="status" id="message"></div>
+</div>
+<section id="results" aria-labelledby="count" hidden>
+  <div class="summary">
+    <h2 id="count" tabindex="-1"></h2>
+    <form id="bundle" action="/bundle" method="post" target="bundle-frame" hidden>
+      <input type="hidden" name="items">
+      <button id="download-all" class="primary" type="submit">
+        <svg class="icon" aria-hidden="true"><use href="#down"/></svg>Download all
+      </button>
+    </form>
+  </div>
+  <div id="bundle-status" role="status"></div>
+  <div id="cards"></div>
+</section>
+</main>
+
+<template id="card">
+  <article>
+    <h3><svg class="icon" aria-hidden="true"><use href="#photo"/></svg><span></span></h3>
+    <div class="playback" role="status"></div>
+    <label class="chooser" hidden>Video quality<select></select></label>
+    <dl class="details"></dl>
+    <div class="actions">
+      <a class="primary save"><svg class="icon" aria-hidden="true"><use href="#down"/></svg><span></span></a>
+      <button type="button" class="copy"><svg class="icon" aria-hidden="true"><use href="#link"/></svg>Copy link</button>
+      <a class="original" target="_blank" rel="noreferrer">Open original
+        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20 20 4M6 4h14v14"/></svg>
+      </a>
+    </div>
+    <div role="status" class="feedback"></div>
+  </article>
+</template>
+<footer><b>© 2026 MediaRip</b><span>Only download media you have permission to use.</span></footer>
+<dialog aria-labelledby="instructions">
+  <h2 id="instructions">How MediaRip works</h2>
+  <ol>
+    <li>Paste a public X or Twitter post link, or a direct Twitter media link.</li>
+    <li>Choose <b>Get media</b>. Review the previews and select video quality when available.</li>
+    <li>Download a file or use <b>Download all</b> to save a ZIP of the selected versions. If a file is too large or has no verified size, download files individually.</li>
+  </ol>
+  <p>No sign-in required. Post IDs go to FxTwitter for lookup. Direct links skip this step. We request original-size photos and the best available MP4. Private posts are unsupported.</p>
+  <p>Public access does not grant permission to save or share a creator’s work.</p>
+  <button class="primary" id="close-help">Got it</button>
+</dialog>
+</body>
+</html>

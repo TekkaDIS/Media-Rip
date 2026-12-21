@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#0D0D0F">
+  <title>Private beta — MediaRip</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body class="entrance">
+<main>
+  <form action="/login" method="post" class="access">
+    <strong class="brand"><img src="/mark.svg" alt="" width="40" height="36"><span>Media<b>Rip</b></span></strong>
+    <h1>Private beta<span>.</span></h1>
+    <p>By invitation only. Enter the password you received from the beta host.</p>
+    <label for="password">Invitation password</label>
+    <input id="password" type="password" name="password" required maxlength="128" autocomplete="current-password" autofocus>
+    <div role="alert" class="failed"><!-- error --></div>
+    <button class="primary">Sign in <span aria-hidden="true">→</span></button>
+    <small>Keep your invitation private. Sign out when you finish testing.</small>
+  </form>
+</main>
+</body>
+</html>
